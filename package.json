@@ -11,7 +11,10 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "limpar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/limpar.ps1",
+    "limpar:tudo": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/limpar.ps1 -Tudo",
+    "hooks": "git config core.hooksPath .githooks"
   },
   "overrides": {
     "rolldown": "1.2.1",

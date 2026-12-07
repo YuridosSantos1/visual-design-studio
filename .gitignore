@@ -20,11 +20,33 @@ dist-ssr
 .wrangler/
 .dev.vars
 
+# Build, cache e cobertura
+build
+coverage
+.turbo
+.cache
+.vite
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+
+# Artefatos gerados e temporarios
+exports/
+relatorios/
+tmp/
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
+desktop.ini
 *.suo
 *.ntvs*
 *.njsproj
