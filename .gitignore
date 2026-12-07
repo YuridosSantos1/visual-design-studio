@@ -52,3 +52,6 @@ desktop.ini
 *.njsproj
 *.sln
 *.sw?
+
+# Lockfile do npm (o projeto usa bun.lock; npm so roda lint/check)
+package-lock.json
