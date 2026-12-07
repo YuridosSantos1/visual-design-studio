@@ -5,6 +5,9 @@ import { FileSpreadsheet, FileText } from "lucide-react";
 import { Btn, PageHeader, Panel } from "@/components/app-shell";
 import { ModernTooltip } from "@/components/modern-tooltip";
 import { getMovimentoMensal, movimentoAnual } from "@/lib/mock-data";
+import { curvaABC, paraCSV, situacao, valorItem, formatBRL } from "@/lib/estoque";
+import { baixarArquivo } from "@/lib/download";
+import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/relatorios")({
   head: () => ({
@@ -27,31 +30,99 @@ export const Route = createFileRoute("/relatorios")({
 });
 
 const periodos = ["Mensal", "Anual"] as const;
-const relatorios = [
-  "Posição de estoque",
-  "Curva ABC",
-  "Giro e cobertura",
-  "Rupturas e perdas",
-  "Custo médio",
-  "Histórico de fornecedores",
-];
+
+const hoje = () => new Date().toISOString().slice(0, 10);
 
 function Page() {
+  const { produtos, movimentos } = useStore();
   const [periodo, setPeriodo] = useState<(typeof periodos)[number]>("Anual");
   const data = periodo === "Anual" ? movimentoAnual : getMovimentoMensal("Dez");
+
+  const posicaoEstoque = () => {
+    const classes = curvaABC(produtos);
+    const linhas = produtos.map((p) => [
+      p.sku,
+      p.nome,
+      p.categoria,
+      p.marca,
+      p.estoque,
+      p.min,
+      p.max,
+      formatBRL(p.custo),
+      formatBRL(valorItem(p)),
+      classes[p.id] ?? "-",
+      situacao(p),
+    ]);
+    baixarArquivo(
+      `posicao-estoque-${hoje()}.csv`,
+      paraCSV(
+        [
+          "SKU",
+          "Produto",
+          "Categoria",
+          "Marca",
+          "Estoque",
+          "Mínimo",
+          "Máximo",
+          "Custo",
+          "Valor",
+          "ABC",
+          "Situação",
+        ],
+        linhas,
+      ),
+    );
+  };
+
+  const curvaCSV = () => {
+    const classes = curvaABC(produtos);
+    const linhas = [...produtos]
+      .sort((a, b) => valorItem(b) - valorItem(a))
+      .map((p) => [classes[p.id] ?? "-", p.sku, p.nome, formatBRL(valorItem(p))]);
+    baixarArquivo(
+      `curva-abc-${hoje()}.csv`,
+      paraCSV(["Classe", "SKU", "Produto", "Valor"], linhas),
+    );
+  };
+
+  const movimentosCSV = () => {
+    const nome = (id: string) => produtos.find((p) => p.id === id)?.nome ?? "Produto removido";
+    const linhas = movimentos.map((m) => [
+      m.id,
+      new Date(m.data).toLocaleString("pt-BR"),
+      m.tipo,
+      nome(m.produtoId),
+      m.qtd,
+      m.origem,
+    ]);
+    baixarArquivo(
+      `movimentacoes-${hoje()}.csv`,
+      paraCSV(["Código", "Data", "Tipo", "Produto", "Quantidade", "Origem / destino"], linhas),
+    );
+  };
+
+  const relatorios: { nome: string; acao?: () => void }[] = [
+    { nome: "Posição de estoque", acao: posicaoEstoque },
+    { nome: "Curva ABC", acao: curvaCSV },
+    { nome: "Movimentações", acao: movimentosCSV },
+    { nome: "Giro e cobertura" },
+    { nome: "Rupturas e perdas" },
+    { nome: "Custo médio" },
+    { nome: "Histórico de fornecedores" },
+  ];
 
   return (
     <>
       <PageHeader
         title="Relatórios"
-        subtitle="Indicadores consolidados por período"
+        subtitle="Exporte os dados atuais do estoque"
         actions={
           <>
-            <Btn variant="outline">
+            <Btn variant="outline" onClick={posicaoEstoque}>
               <FileSpreadsheet className="size-4" />
               Excel / CSV
             </Btn>
-            <Btn>
+            <Btn onClick={() => window.print()}>
               <FileText className="size-4" />
               PDF
             </Btn>
@@ -77,7 +148,7 @@ function Page() {
       <div className="grid gap-4 xl:grid-cols-3">
         <Panel
           title={periodo === "Anual" ? "Saídas por mês (2026)" : "Saídas de Dezembro"}
-          subtitle="Clique no gráfico para alternar entre visão mensal e anual"
+          subtitle="Dados de exemplo · clique no gráfico para alternar entre mensal e anual"
           className="xl:col-span-2"
         >
           <div
@@ -126,14 +197,26 @@ function Page() {
         <Panel title="Relatórios disponíveis">
           <ul className="divide-y">
             {relatorios.map((r) => (
-              <li key={r} className="flex items-center justify-between gap-2 py-3 text-sm">
-                <span className="font-medium">{r}</span>
-                <button className="text-xs font-medium text-muted-foreground hover:text-foreground">
-                  Gerar
-                </button>
+              <li key={r.nome} className="flex items-center justify-between gap-2 py-3 text-sm">
+                <span className="font-medium">{r.nome}</span>
+                {r.acao ? (
+                  <button
+                    type="button"
+                    onClick={r.acao}
+                    className="text-xs font-medium text-foreground underline-offset-4 hover:underline"
+                  >
+                    Exportar CSV
+                  </button>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Em breve</span>
+                )}
               </li>
             ))}
           </ul>
+          <p className="mt-3 text-xs text-muted-foreground">
+            Para PDF, use o botão PDF no topo: ele abre a impressão do navegador, onde você escolhe
+            “Salvar como PDF”.
+          </p>
         </Panel>
       </div>
     </>

@@ -200,14 +200,21 @@ export function Pill({ tone, children }: { tone: Tone; children: ReactNode }) {
   );
 }
 
+export const inputCls =
+  "w-full rounded-lg border bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring/40";
+
 export function Btn({
   children,
   variant = "primary",
   onClick,
+  type = "button",
+  disabled,
 }: {
   children: ReactNode;
   variant?: "primary" | "outline" | "highlight";
   onClick?: () => void;
+  type?: "button" | "submit";
+  disabled?: boolean;
 }) {
   const style =
     variant === "highlight"
@@ -217,9 +224,10 @@ export function Btn({
         : "border bg-card text-foreground hover:bg-muted/60";
   return (
     <button
-      type="button"
+      type={type}
       onClick={onClick}
-      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${style}`}
+      disabled={disabled}
+      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${style}`}
     >
       {children}
     </button>

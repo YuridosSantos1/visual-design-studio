@@ -12,7 +12,15 @@ import {
 import { ArrowDownRight, ArrowUpRight, Calendar, Download, Plus, Sparkles } from "lucide-react";
 import { Btn, PageHeader, Panel, Pill } from "@/components/app-shell";
 import { ModernTooltip } from "@/components/modern-tooltip";
-import { alertas, curvaABC, getMovimentoMensal, kpis, movimentoAnual } from "@/lib/mock-data";
+import { getMovimentoMensal, movimentoAnual } from "@/lib/mock-data";
+import {
+  alertasDe,
+  curvaABC as classificarABC,
+  formatBRL,
+  indicadores,
+  valorTotal,
+} from "@/lib/estoque";
+import { useStore } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -37,6 +45,53 @@ export const Route = createFileRoute("/")({
 const abcMonochrome = ["var(--primary)", "var(--mono-3)", "var(--mono-5)"];
 
 function Page() {
+  const { produtos, movimentos } = useStore();
+  const ind = useMemo(() => indicadores(produtos), [produtos]);
+  const alertas = useMemo(() => alertasDe(produtos, movimentos), [produtos, movimentos]);
+  const kpis = [
+    {
+      label: "Valor do estoque",
+      value: formatBRL(ind.valor),
+      delta: `${ind.itens} produtos`,
+      up: true,
+      important: false,
+    },
+    {
+      label: "Itens em falta",
+      value: String(ind.emFalta),
+      delta: "abaixo do mínimo",
+      up: false,
+      important: ind.emFalta > 0,
+    },
+    {
+      label: "Itens em excesso",
+      value: String(ind.emExcesso),
+      delta: "acima do máximo",
+      up: false,
+      important: false,
+    },
+    {
+      label: "Itens classe A",
+      value: String(ind.classeA),
+      delta: "maior valor",
+      up: true,
+      important: false,
+    },
+  ];
+  const abc = useMemo(() => {
+    const classes = classificarABC(produtos);
+    const total = valorTotal(produtos);
+    return (["A", "B", "C"] as const).map((c) => {
+      const itens = produtos.filter((p) => classes[p.id] === c);
+      const valor = valorTotal(itens);
+      return {
+        name: c,
+        itens: `${itens.length} ${itens.length === 1 ? "item" : "itens"}`,
+        value: total > 0 ? Math.round((valor / total) * 100) : 0,
+        important: c === "A",
+      };
+    });
+  }, [produtos]);
   const [viewMode, setViewMode] = useState<"anual" | "mensal">("anual");
   const [selectedMonth, setSelectedMonth] = useState("Dez");
   const hoveredMonthRef = useRef<string | null>(null);
@@ -303,7 +358,7 @@ function Page() {
         <Panel title="Curva ABC & ação" className="flex flex-col justify-between xl:col-span-5">
           <div>
             <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
-              {curvaABC.map((c, i) => (
+              {abc.map((c, i) => (
                 <div
                   key={c.name}
                   style={{ width: `${c.value}%`, backgroundColor: abcMonochrome[i] }}
@@ -312,7 +367,7 @@ function Page() {
               ))}
             </div>
             <ul className="mt-4 space-y-2 text-xs">
-              {curvaABC.map((c, i) => (
+              {abc.map((c, i) => (
                 <li key={c.name} className="flex items-center gap-2">
                   <span
                     className="size-2 rounded-full"
